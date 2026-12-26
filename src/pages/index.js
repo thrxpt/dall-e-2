@@ -1,5 +1,4 @@
 /* eslint-disable @next/next/no-img-element */
-import { Configuration, OpenAIApi } from 'openai'
 import { useRef, useState } from 'react'
 import mergeImages from 'merge-images-v2'
 import ReactToPrint from 'react-to-print'
@@ -30,11 +29,6 @@ import { Form, Formik } from 'formik'
 import promptData from '../../promptData.json'
 import { RepeatIcon } from '@chakra-ui/icons'
 
-const configuration = new Configuration({
-  apiKey: process.env.OPENAI_API_KEY,
-})
-const openai = new OpenAIApi(configuration)
-
 export default function Home() {
   const [prompt, setPrompt] = useState('')
   const [image, setImage] = useState('')
@@ -48,21 +42,24 @@ export default function Home() {
     e.preventDefault()
     setLoading(true)
 
-    const response = await openai.createImage({
-      prompt: prompt + ', digital art',
-      n: 1,
-      size: '256x256',
-      response_format: 'b64_json',
-    })
-    const data = response.data.data[0].b64_json
-
-    console.log(prompt)
-
-    setImage(convertB64(data))
-
-    // setImage('https://source.unsplash.com/random/1024x1024')
-
-    setLoading(false)
+    try {
+      const response = await fetch('/api/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prompt: prompt + ', digital art' }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data.error?.message || `Request failed with status ${response.status}`)
+      }
+      setImage(convertB64(data.result))
+    } catch (error) {
+      console.error(error)
+    } finally {
+      setLoading(false)
+    }
   }
 
   function convertB64(b64) {
